@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --color-wangsa-brown: #5A3526;
+  --color-wangsa-cream: #F8F4EC;
+  --color-wangsa-orange: #D97842;
+  --color-wangsa-bg: #FAF8F5;
+  --color-wangsa-white: #FFFFFF;
+  --color-wangsa-ink: #292521;
+  --color-wangsa-muted: #77716B;
+  --color-wangsa-muted-light: #79736C;
+  --color-wangsa-green: #66866B;
+  --color-wangsa-green-soft: #EDF3EE;
+  --color-wangsa-line: #EEE8E1;
+  --color-wangsa-border: #E8E2D9;
+}
+
+:root {
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  color: #292521;
+  background-color: #EFE9DF;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wangsa-shadow {
+  box-shadow: 0 6px 24px rgba(64, 41, 26, 0.06);
+}
+
+.wangsa-card-shadow {
+  box-shadow: 0 9px 28px rgba(64, 41, 26, 0.12);
+}
+
+.wangsa-nav-shadow {
+  box-shadow: 0 -5px 24px rgba(64, 41, 26, 0.05);
+}
+
+/* Hide scrollbars inside mobile frame for crisp native feel */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

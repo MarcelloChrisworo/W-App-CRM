@@ -1,0 +1,404 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
+
+enum MemberTier {
+  BRONZE
+  SILVER
+  GOLD
+  PLATINUM
+}
+
+enum RfmSegment {
+  NEW
+  LOYAL
+  AT_RISK
+  DORMANT
+}
+
+enum OrderChannel {
+  APP
+  QR_TABLE
+  POS
+}
+
+enum OrderStatus {
+  RECEIVED
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  QRIS
+  EWALLET
+  BANK_TRANSFER
+  CASH_AT_OUTLET
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum RewardType {
+  PERCENT_DISCOUNT
+  FIXED_DISCOUNT
+  FREE_ITEM
+  FREE_UPSIZE
+  WELCOME
+}
+
+enum UserVoucherStatus {
+  ACTIVE
+  USED
+  EXPIRED
+}
+
+enum PointTxType {
+  EARN_ORDER
+  REDEEM_REWARD
+  REDEEM_CHECKOUT
+  REFERRAL_BONUS
+  REFERRAL_MILESTONE
+  ADMIN_ADJUST
+}
+
+enum ReferralStatus {
+  REGISTERED
+  QUALIFIED
+}
+
+enum ComplaintCategory {
+  ORDER_ISSUE
+  PRODUCT_QUALITY
+  PAYMENT
+  STAFF_SERVICE
+  OTHER
+}
+
+enum ComplaintStatus {
+  SUBMITTED
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum NotificationCategory {
+  ORDER_STATUS
+  PROMO_RECOMMENDATION
+  COMMUNITY_NEWS
+}
+
+model User {
+  id                        String      @id @default(uuid())
+  memberCode                String      @unique
+  memberQrCode              String      @unique
+  referralCode              String      @unique
+  referredByUserId          String?
+  name                      String
+  email                     String      @unique
+  phone                     String      @unique
+  passwordHash              String
+  avatarUrl                 String?
+  role                      UserRole    @default(CUSTOMER)
+  preferredBranchId         String?
+  staffBranchId             String?
+  pointsBalance             Int         @default(0)
+  lifetimePoints            Int         @default(0)
+  memberTier                MemberTier  @default(BRONZE)
+  rfmSegment                RfmSegment  @default(NEW)
+  rfmRecencyDays            Int?
+  rfmFrequency              Int         @default(0)
+  rfmMonetary               Int         @default(0)
+  lastOrderAt               DateTime?
+  notifyOrderStatus         Boolean     @default(true)
+  notifyPromoRecommendation Boolean     @default(true)
+  notifyCommunityNews       Boolean     @default(false)
+  createdAt                 DateTime    @default(now())
+  updatedAt                 DateTime    @updatedAt
+
+  preferredBranch  Branch?            @relation("CustomerPreferredBranch", fields: [preferredBranchId], references: [id])
+  staffBranch      Branch?            @relation("StaffAssignedBranch", fields: [staffBranchId], references: [id])
+  preference       UserPreference?
+  orders           Order[]
+  userVouchers     UserVoucher[]
+  pointTransactions PointTransaction[]
+  reviews          Review[]
+  complaints       ComplaintTicket[]
+  notifications    Notification[]
+  referralsSent    Referral[]         @relation("Referrer")
+  referralReceived Referral?          @relation("Referee")
+  campaignsCreated Campaign[]
+}
+
+model UserPreference {
+  id               String   @id @default(uuid())
+  userId           String   @unique
+  drinkType        String   @default("KEDUANYA") // KOPI | NONKOPI | KEDUANYA
+  sweetnessLevel   String   @default("SEDIKIT_MANIS") // TANPA_GULA | SEDIKIT_MANIS | NORMAL | EKSTRA_MANIS
+  favoriteCategory String   @default("KOPI_SUSU") // KOPI_SUSU | ESPRESSO | SEDUH_MANUAL | TEH | COKELAT
+  cafeActivity     String   @default("KERJA_DARI_KAFE") // KERJA_DARI_KAFE | BELAJAR | KUMPUL_TEMAN | BAWA_PULANG
+  favoriteTime     String   @default("SIANG") // PAGI | SIANG | MALAM
+  iceLevel         String?  @default("NORMAL")
+  milkType         String?  @default("FRESH_MILK")
+  updatedAt        DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Branch {
+  id                   String   @id @default(uuid())
+  code                 String   @unique
+  branchName           String
+  shortName            String
+  address              String
+  city                 String
+  openHours            String
+  isOpen               Boolean  @default(true)
+  estimatedPrepMinutes Int      @default(12)
+  estimatedPrepRange   String   @default("10–15 menit")
+  latitude             Float?
+  longitude            Float?
+  createdAt            DateTime @default(now())
+
+  preferredByCustomers User[]            @relation("CustomerPreferredBranch")
+  assignedStaff        User[]            @relation("StaffAssignedBranch")
+  orders               Order[]
+  reviews              Review[]
+  complaints           ComplaintTicket[]
+}
+
+model MenuItem {
+  id                String   @id @default(uuid())
+  sku               String   @unique
+  name              String
+  description       String
+  category          String   // KOPI | NONKOPI | SIGNATURE | TEH | CAMILAN
+  subCategory       String   // KOPI_SUSU | ESPRESSO | SEDUH_MANUAL | TEH | COKELAT | BAKERY
+  badge             String?  // TERLARIS | FAVORIT | BARU
+  basePrice         Int
+  largeSizeUpcharge Int      @default(5000)
+  supportsHot       Boolean  @default(true)
+  supportsIced      Boolean  @default(true)
+  supportsSweetness Boolean  @default(true)
+  flavorTags        String   // comma-separated tags for personalization scoring
+  imageUrl          String?
+  isAvailable       Boolean  @default(true)
+  orderCount        Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  orderItems OrderItem[]
+}
+
+model Order {
+  id                    String        @id @default(uuid())
+  orderNumber           String        @unique
+  userId                String?
+  branchId              String
+  orderChannel          OrderChannel  @default(APP)
+  tableNumber           String?
+  orderStatus           OrderStatus   @default(RECEIVED)
+  paymentMethod         PaymentMethod @default(QRIS)
+  paymentProvider       String?
+  paymentStatus         PaymentStatus @default(PENDING)
+  paidAt                DateTime?
+  subtotalAmount        Int
+  voucherDiscountAmount Int           @default(0)
+  pointsRedeemed        Int           @default(0)
+  pointsDiscountAmount  Int           @default(0)
+  totalAmount           Int
+  pointsEarned          Int           @default(0)
+  userVoucherId         String?       @unique
+  estimatedReadyAt      DateTime?
+  receivedAt            DateTime      @default(now())
+  preparingAt           DateTime?
+  readyAt               DateTime?
+  completedAt           DateTime?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  user        User?             @relation(fields: [userId], references: [id])
+  branch      Branch            @relation(fields: [branchId], references: [id])
+  userVoucher UserVoucher?      @relation(fields: [userVoucherId], references: [id])
+  items       OrderItem[]
+  review      Review?
+  complaints  ComplaintTicket[]
+}
+
+model OrderItem {
+  id          String  @id @default(uuid())
+  orderId     String
+  menuId      String
+  quantity    Int
+  temperature String? // PANAS | DINGIN
+  size        String? // REGULER | BESAR
+  sweetness   String? // TANPA_GULA | SEDIKIT | NORMAL | EKSTRA
+  customNotes String?
+  unitPrice   Int
+  subtotal    Int
+
+  order Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menu  MenuItem @relation(fields: [menuId], references: [id])
+}
+
+model Voucher {
+  id                  String     @id @default(uuid())
+  promoCode           String     @unique
+  title               String
+  label               String
+  description         String
+  terms               String
+  rewardType          RewardType
+  discountPercent     Int?
+  maxDiscountAmount   Int?
+  fixedDiscountAmount Int?
+  minOrderAmount      Int        @default(0)
+  pointsRequired      Int        @default(0)
+  targetSegment       String     @default("ALL") // ALL | NEW | LOYAL | AT_RISK | DORMANT
+  validDaysAfterClaim Int        @default(7)
+  isRedeemable        Boolean    @default(true)
+  isActive            Boolean    @default(true)
+  imageUrl            String?
+  createdAt           DateTime   @default(now())
+
+  userVouchers UserVoucher[]
+  campaigns    Campaign[]
+}
+
+model UserVoucher {
+  id         String            @id @default(uuid())
+  userId     String
+  voucherId  String
+  rewardCode String            @unique
+  status     UserVoucherStatus @default(ACTIVE)
+  redeemedAt DateTime          @default(now())
+  expiredAt  DateTime
+  usedAt     DateTime?
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  voucher Voucher @relation(fields: [voucherId], references: [id])
+  order   Order?
+}
+
+model PointTransaction {
+  id           String      @id @default(uuid())
+  userId       String
+  type         PointTxType
+  pointsDelta  Int
+  balanceAfter Int
+  description  String
+  referenceId  String?
+  expiresAt    DateTime?
+  createdAt    DateTime    @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Referral {
+  id            String         @id @default(uuid())
+  referrerId    String
+  refereeId     String         @unique
+  status        ReferralStatus @default(REGISTERED)
+  pointsAwarded Int            @default(0)
+  qualifiedAt   DateTime?
+  createdAt     DateTime       @default(now())
+
+  referrer User @relation("Referrer", fields: [referrerId], references: [id], onDelete: Cascade)
+  referee  User @relation("Referee", fields: [refereeId], references: [id], onDelete: Cascade)
+}
+
+model Review {
+  id                  String    @id @default(uuid())
+  orderId             String    @unique
+  userId              String
+  branchId            String
+  overallRating       Int
+  productQualityScore Int
+  serviceQualityScore Int
+  waitTimeScore       Int
+  csatScore           Int
+  cesScore            Int
+  comment             String?
+  adminReply          String?
+  repliedAt           DateTime?
+  createdAt           DateTime  @default(now())
+
+  order  Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch Branch @relation(fields: [branchId], references: [id])
+}
+
+model ComplaintTicket {
+  id            String            @id @default(uuid())
+  ticketNumber  String            @unique
+  orderId       String
+  userId        String
+  branchId      String
+  category      ComplaintCategory
+  description   String
+  attachmentUrl String?
+  status        ComplaintStatus   @default(SUBMITTED)
+  submittedAt   DateTime          @default(now())
+  inProgressAt  DateTime?
+  resolvedAt    DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  order    Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user     User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch   Branch             @relation(fields: [branchId], references: [id])
+  messages ComplaintMessage[]
+}
+
+model ComplaintMessage {
+  id         String   @id @default(uuid())
+  ticketId   String
+  senderRole String   // CUSTOMER | ADMIN | SYSTEM
+  senderName String
+  message    String
+  createdAt  DateTime @default(now())
+
+  ticket ComplaintTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String               @id @default(uuid())
+  userId    String
+  category  NotificationCategory
+  title     String
+  body      String
+  isRead    Boolean              @default(false)
+  actionUrl String?
+  createdAt DateTime             @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Campaign {
+  id            String   @id @default(uuid())
+  title         String
+  message       String
+  targetSegment String   // ALL | NEW | LOYAL | AT_RISK | DORMANT
+  voucherId     String?
+  sentCount     Int      @default(0)
+  createdById   String
+  createdAt     DateTime @default(now())
+
+  voucher   Voucher? @relation(fields: [voucherId], references: [id])
+  createdBy User     @relation(fields: [createdById], references: [id])
+}
